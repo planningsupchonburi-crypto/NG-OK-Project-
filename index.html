@@ -2513,7 +2513,16 @@ tr.closed .tmc .t1{color:#667085}
     const ex = (v) => Math.max(v - (s.n + s.p), (s.n - s.m) - v);
     return list.length ? list.reduce((w, o) => (ex(o.v) > ex(w.v) ? o : w)).v : null;
   }
+  // ตัดเหลือ 2 ตำแหน่ง ไม่ปัด (1e-7 กันเศษเลขฐานสอง เช่น 0.29*100 = 28.999999999999996) · ค่าที่ตัดแล้วใช้ทั้งโชว์ ตัดสิน และเก็บ
+  const cut2 = (v) => (v == null ? v : Math.trunc(v * 100 + (v < 0 ? -1e-7 : 1e-7)) / 100);
   function solve() {
+    const r = solveFull();
+    if (!r) return r;
+    ['L', 'W', 'T', 'L1', 'L2'].forEach((k) => { if (r[k] != null) r[k] = cut2(r[k]); });
+    ['Ls', 'Ws', 'Ts'].forEach((k) => { if (r[k]) r[k] = r[k].map((o) => ({ s: o.s, v: cut2(o.v) })); });
+    return r;
+  }
+  function solveFull() {
     const m = M();
     if (!cur.p1) return null;
     if (cur.p2) {
@@ -2616,7 +2625,7 @@ tr.closed .tmc .t1{color:#667085}
     if (!shots.length) return null;
     const ze = zoneEval(r, mg) || { z: null, per: [] };
     const su = shots.filter(([p]) => p.surfA != null && !p.surfOk).map(([p, h]) => ({ d: p.surfA * fac(h), n: p.surfN || 0 }));
-    return { dent: ze.z, zs: ze.zs, zk: ze.zk, zper: ze.per, fill: Math.min(...shots.map(([p]) => p.fillA)), faces: ze.per.length || shots.length,
+    return { dent: cut2(ze.z), zs: ze.zs, zk: ze.zk, zper: ze.per, fill: Math.min(...shots.map(([p]) => p.fillA)), faces: ze.per.length || shots.length,
       surf: su.length ? Math.max(...su.map((x) => x.d)) : null, surfN: su.reduce((a, x) => a + x.n, 0) };
   }
 
@@ -2868,7 +2877,7 @@ tr.closed .tmc .t1{color:#667085}
       const s = solve();
       if (Math.abs(s.L1 - s.L2) > cfg.lchk) {
         cur.p2 = null;
-        return retake('ความยาว 2 ภาพไม่ตรงกัน (' + s.L1.toFixed(1) + ' / ' + s.L2.toFixed(1) + ' mm)', 'ตรวจว่าพลิกตามแนวยาว และวางชิ้นงานกลางกรอบ แล้วถ่ายภาพที่ 2 ใหม่');
+        return retake('ความยาว 2 ภาพไม่ตรงกัน (' + s.L1.toFixed(2) + ' / ' + s.L2.toFixed(2) + ' mm)', 'ตรวจว่าพลิกตามแนวยาว และวางชิ้นงานกลางกรอบ แล้วถ่ายภาพที่ 2 ใหม่');
       }
       setAlert(); shotDone(2);
     } else {
@@ -2876,11 +2885,11 @@ tr.closed .tmc .t1{color:#667085}
       if (n <= 4) {
         // ภาพที่ 3–4: ตรวจขอบ/ผิว และตรวจว่าความยาวยังตรงกับภาพก่อน
         const Ln = r.La * fac(n === 3 ? s.h1 : s.h2);
-        if (Math.abs(Ln - s.L1) > cfg.lchk) return retake('ความยาวภาพที่ ' + n + ' ไม่ตรงกับภาพก่อน (' + Ln.toFixed(1) + ' / ' + s.L1.toFixed(1) + ' mm)', 'ตรวจว่ากลิ้งตามแนวยาว แล้วถ่ายภาพที่ ' + n + ' ใหม่');
+        if (Math.abs(Ln - s.L1) > cfg.lchk) return retake('ความยาวภาพที่ ' + n + ' ไม่ตรงกับภาพก่อน (' + cut2(Ln).toFixed(2) + ' / ' + s.L1.toFixed(2) + ' mm)', 'ตรวจว่ากลิ้งตามแนวยาว แล้วถ่ายภาพที่ ' + n + ' ใหม่');
       } else {
         // ภาพที่ 5–6: หน้าปลาย (ผิวบนสูง = ความยาว) ต้องได้ขนาด กว้าง × หนา ตรงกับที่วัดได้
         const a = r.La * fac(s.L1), b = r.Xa * fac(s.L1), A = Math.max(s.h1, s.h2), B = Math.min(s.h1, s.h2);
-        if (Math.abs(a - A) > cfg.lchk + 1 || Math.abs(b - B) > cfg.lchk + 1) return retake('หน้าปลายไม่ตรงขนาด (' + a.toFixed(1) + ' × ' + b.toFixed(1) + ' mm)', 'ตรวจว่าตั้งชิ้นงานตรง ไม่เอียง และทับจุดกลาง แล้วถ่ายภาพที่ ' + n + ' ใหม่');
+        if (Math.abs(a - A) > cfg.lchk + 1 || Math.abs(b - B) > cfg.lchk + 1) return retake('หน้าปลายไม่ตรงขนาด (' + cut2(a).toFixed(2) + ' × ' + cut2(b).toFixed(2) + ' mm)', 'ตรวจว่าตั้งชิ้นงานตรง ไม่เอียง และทับจุดกลาง แล้วถ่ายภาพที่ ' + n + ' ใหม่');
       }
       cur['p' + n] = r; setAlert(); shotDone(n);
     }
@@ -3295,7 +3304,7 @@ tr.closed .tmc .t1{color:#667085}
     ['L', 'W', 'T'].forEach((k) => { const a = mine.map((h) => h[k]).filter((v) => v != null); $('st' + k).textContent = a.length ? mean(a).toFixed(2) + ' ± ' + sd(a).toFixed(2) : '–'; });
     try { renderJob(); } catch (e) {}
     $('hList').innerHTML = hist.length ? hist.slice(-80).reverse().map((h) =>
-      '<div class="hr"><span class="n">#' + h.n + '</span><span class="m">' + ['L', 'W', 'T'].map((k) => (h[k] != null ? h[k].toFixed(1) : '–')).join(' × ') + (h.dent != null && h.dent > 0 ? ' · หลุดกรอบ ' + h.dent.toFixed(2) : '') + (h.surf != null ? ' · ผิว ' + h.surf.toFixed(1) : '') +
+      '<div class="hr"><span class="n">#' + h.n + '</span><span class="m">' + ['L', 'W', 'T'].map((k) => (h[k] != null ? h[k].toFixed(2) : '–')).join(' × ') + (h.dent != null && h.dent > 0 ? ' · หลุดกรอบ ' + h.dent.toFixed(2) : '') + (h.surf != null ? ' · ผิว ' + h.surf.toFixed(1) : '') +
       '<small>' + hhmm(h.t) + ' · ' + h.model + (h.user ? ' · ' + h.user : '') + (h.tm === 'manual' ? ' · หนากรอกเอง' : '') + ((h.attempts || 1) > 1 ? '<span class="at">' + h.seq.split('').map((c) => (c === 'P' ? '✓' : '✗')).join('') + (h.by === 'operator' ? ' 📏' : '') + '</span>' : '') + '</small></span><span class="s ' + (h.synced ? 'ok' : 'err') + '" title="Google Sheet">' + (h.synced ? '☁ ✓' : '☁ …') + '</span>' + '<span class="chip ' + h.verdict + '">' + (h.verdict === 'pass' ? 'ผ่าน' : 'ไม่ผ่าน') + '</span>' + '</div>').join('')
       : '<div class="empty">ยังไม่มีประวัติ</div>';
   }
