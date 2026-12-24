@@ -2121,7 +2121,7 @@ tr.closed .tmc .t1{color:#667085}
     <h3 style="margin:0">เพิ่ม PO</h3>
     <p id="npSub">กรอกด้วยมือ · เมื่อชีตพร้อม ระบบจะดึงมาทับใบเดิมที่เลข PO ตรงกัน</p>
     <div class="np-f">
-      <label>เลข PO<input type="text" id="npPo" inputmode="numeric" autocomplete="off" placeholder="เช่น 4500012500"></label>
+      <label>เลข PO<input type="text" id="npPo" autocapitalize="characters" maxlength="15" autocomplete="off" placeholder="เช่น POC000000"></label>
       <label>พาร์ท<input type="text" id="npPart" autocomplete="off" placeholder="พิมพ์ชื่อพาร์ท เช่น พาร์ท 02"></label>
       <div class="np-sug" id="npSug"></div>
       <div class="np-hint" id="npHint"></div>
@@ -5952,14 +5952,15 @@ tr.closed .tmc .t1{color:#667085}
   $('npX').onclick = () => $('npDlg').classList.remove('on');
   $('npOk').onclick = () => { npGoNext = false; npCheck(); };
   $('npNext').onclick = () => { npGoNext = true; npCheck(); };
-  function npForm() { return { po: $('npPo').value.trim(), name: $('npPart').value.trim().replace(/\s+/g, ' '), qty: Math.floor(+$('npQty').value), day: $('npDay').value, urg: $('npUrg').checked }; }
+  function npForm() { return { po: $('npPo').value.trim().toUpperCase(), name: $('npPart').value.trim().replace(/\s+/g, ' '), qty: Math.floor(+$('npQty').value), day: $('npDay').value, urg: $('npUrg').checked }; }
   function npCheck(newPart) {
     const f = npForm(), er = (t) => { $('npE').textContent = t; beep('retake'); };
-    if (!/^\d{4,15}$/.test(f.po)) return er('เลข PO ต้องเป็นตัวเลข 4–15 หลัก');
     if (!f.name) return er('กรุณาใส่ชื่อพาร์ท');
     if (!(f.qty >= 1 && f.qty <= 99999)) return er('จำนวนสั่งต้องเป็นจำนวนเต็ม 1–99,999');
     if (!f.day) return er('กรุณาเลือกวันที่แผน');
     if (!PO) poLoad();
+    // บังคับรูปแบบเฉพาะ PO ใหม่ · PO เก่าที่มีอยู่แล้วยังแก้ได้
+    if (!/^PO[CSN]\d{6}$/.test(f.po) && !PO.list.some((x) => x.po === f.po)) return er('เลข PO ต้องขึ้นต้นด้วย POC, POS หรือ PON ตามด้วยตัวเลข 6 ตัว เช่น POC000000');
     const m = npFind(f.name), same = PO.list.filter((x) => x.po === f.po);
     if (same.length && (!m || same[0].mid !== m.id)) return er('เลข PO ' + f.po + ' ใช้กับพาร์ท ' + same[0].part + ' อยู่แล้ว');
     const ex = same[0] || null;
