@@ -529,6 +529,11 @@
     .ng-hd button{border:0;background:#f2f4f7;border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer}
     .ng-im{flex:1;min-height:200px;display:flex;align-items:center;justify-content:center;background:#0b0f14;border-radius:14px;overflow:auto;color:#cbd5e1;font-size:15px}
     .ng-im img{max-width:100%;max-height:calc(70vh / var(--z,1));display:block}
+    .ngdlg .ng-ft .ng3b{background:#eef4ff;color:#1d4ed8;margin-right:auto}.ngdlg .ng-ft .ng3b.hide{display:none}
+    .b3{width:100%;height:min(420px,calc(60vh / var(--z,1)));perspective:1100px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;overflow:hidden}
+    .b3>div{position:relative;width:0;height:0;transform-style:preserve-3d}
+    .b3 i{position:absolute;box-sizing:border-box;border:1px solid #8a8f98;background:#d9d6cc center/100% 100% no-repeat;backface-visibility:hidden;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;font-size:13px;color:#344054}
+    .b3 i.ng{border:3px solid #ff3b30}
     .ng-r{margin:0;color:#b42318;font-size:14px}
     .ng-ft{display:flex;gap:10px;justify-content:flex-end}
     .ng-ft a,.ng-ft button{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
@@ -2309,7 +2314,7 @@ tr.closed .tmc .t1{color:#667085}
     <div class="ng-hd"><b id="ngT">ภาพชิ้นงาน NG</b><button id="ngX" aria-label="ปิด">✕</button></div>
     <div class="ng-im" id="ngIm"></div>
     <p class="ng-r" id="ngR"></p>
-    <div class="ng-ft"><a id="ngDl" download="NG.jpg">⬇ บันทึกภาพ</a><button id="ngC">ปิด</button></div>
+    <div class="ng-ft"><button id="ng3" class="ng3b hide" type="button">ดูแบบ 3D</button><a id="ngDl" download="NG.jpg">⬇ บันทึกภาพ</a><button id="ngC">ปิด</button></div>
   </div>
 </div>
 <div class="kp" id="surfDlg">
@@ -3156,7 +3161,7 @@ tr.closed .tmc .t1{color:#667085}
       if (action === 'login') r.login(data.user, data.pass, data.role); else if (action === 'save') r.saveResult(data.rec, data.token);
       else if (action === 'models') r.getModels(data.token); else if (action === 'saveModels') r.saveModels(data.list, data.token);
       else if (action === 'dashboard') r.getDashboard(data.day, data.token); else if (action === 'poPull') r.poPull(data, data.token); else if (action === 'poPush') r.poPush(data, data.token);
-      else if (/^arc(Save|Carry|Counts|Recount|Root|Usage)$/.test(action)) r[action](data, data.token); else r.getSheetUrl();
+      else if (/^arc(Save|Carry|Counts|Recount|Root|Usage)$/.test(action)) r[action](data, data.token); else if (action === 'piece3d') r.piece3d(data.id, data.token); else r.getSheetUrl();
     });
     const url = String(API_URL).trim();
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return Promise.reject(new Error('API_URL ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com/ และลงท้ายด้วย /exec'));
@@ -3507,7 +3512,8 @@ tr.closed .tmc .t1{color:#667085}
       // La / Xa = ค่าที่ "เห็น" ในระนาบบอร์ด (ยังไม่ชดเชยความสูง)
       const fillA = bestA / (rr.size.width * rr.size.height);
       const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
-      const box = { cx: rr.center.x, cy: rr.center.y, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      const box = { cx: rr.center.x, cy: rr.center.y, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+        a: ang > 90 ? ang - 180 : ang, l: Math.max(rr.size.width, rr.size.height), s: Math.min(rr.size.width, rr.size.height) };
       return { ok: true, La: Math.max(w, h), Xa: Math.min(w, h), fill: fillA, fillA, dentA: dentPx / PX_PER_MM, th: thTxt, ang, dx, dy, box, zc, zo, zi };
     } finally { [gray, blur, bw, contours, hier, k, valid, edge, invalid, hit].forEach((o) => o.delete()); }
   }
@@ -4579,8 +4585,54 @@ tr.closed .tmc .t1{color:#667085}
     document.querySelectorAll('[data-ng]').forEach((b) => { if (b.dataset.ng === k && !b.classList.contains('ng-seen')) b.outerHTML = ngBtn(k, '', b.classList.contains('sv-imb') ? 'sv-imb' : ''); });
   }
   const NG_LOCAL = {};   // ภาพที่ถ่ายในเครื่องนี้ (โหมดเดโม/ยังไม่มีหลังบ้าน)
+  // ----- ดูชิ้นงาน NG แบบ 3D -----
+  // ด้านของกล่อง: [ชื่อ, ภาพที่, แกนกว้าง, แกนสูง (0=ยาว 1=กว้าง 2=หนา), การหมุน, แกนที่ดันออก]
+  // shortcut: สมมติว่ากลิ้งชิ้นงานไปทางเดียวตามคำแนะนำบนจอ · ถ้าลองกับชิ้นจริงแล้วด้านสลับ ให้แก้เลขภาพตรงนี้
+  const B3 = [['บน', 1, 0, 1, 'rotateX(90deg)', 2], ['ล่าง', 3, 0, 1, 'rotateX(-90deg)', 2], ['หน้า', 2, 0, 2, '', 1], ['หลัง', 4, 0, 2, 'rotateY(180deg)', 1], ['ปลาย F', 6, 1, 2, 'rotateY(-90deg)', 0], ['ปลาย E', 5, 1, 2, 'rotateY(90deg)', 0]];
+  let ngKey = '', ngHtml = '';
+  function b3Draw(d, imgs, bad) {
+    $('ngIm').innerHTML = '<div class="b3" tabindex="0" aria-label="ชิ้นงาน 3 มิติ ลากหรือกดลูกศรเพื่อหมุน"><div></div></div>';
+    const s = $('ngIm').firstChild, box = s.firstChild, k = Math.min(360, s.clientWidth) * 0.75 / Math.max(...d);
+    let rx = -25, ry = -35, last = null;
+    const turn = () => { box.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)'; };
+    B3.forEach(([name, shot, a, b, rot, out]) => {
+      const e = document.createElement('i'), w = d[a] * k, h = d[b] * k; e.textContent = name; if (shot === bad) e.className = 'ng';
+      e.style.cssText = 'width:' + w + 'px;height:' + h + 'px;left:' + (-w / 2) + 'px;top:' + (-h / 2) + 'px;transform:' + rot + ' translateZ(' + d[out] * k / 2 + 'px)';
+      box.appendChild(e);
+      if (!imgs[shot]) return;
+      const im = new Image(); im.onload = () => {   // หมุนภาพ 90° ถ้าแนวยาวของภาพไม่ตรงกับแนวของด้าน
+        const turnIt = (im.width >= im.height) !== (w >= h), c = document.createElement('canvas');
+        c.width = turnIt ? im.height : im.width; c.height = turnIt ? im.width : im.height;
+        const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); if (turnIt) g.rotate(Math.PI / 2); g.drawImage(im, -im.width / 2, -im.height / 2);
+        e.style.backgroundImage = 'url(' + c.toDataURL('image/jpeg', 0.85) + ')'; e.textContent = '';
+      };
+      im.src = 'data:image/jpeg;base64,' + imgs[shot];
+    });
+    s.onpointerdown = (ev) => { last = [ev.clientX, ev.clientY]; s.setPointerCapture(ev.pointerId); };
+    s.onpointermove = (ev) => { if (!last) return; ry += (ev.clientX - last[0]) * 0.5; rx -= (ev.clientY - last[1]) * 0.5; last = [ev.clientX, ev.clientY]; turn(); };
+    s.onpointerup = s.onpointercancel = () => { last = null; };
+    s.onkeydown = (ev) => { const m = { ArrowLeft: [0, -15], ArrowRight: [0, 15], ArrowUp: [15, 0], ArrowDown: [-15, 0] }[ev.key]; if (m) { ev.preventDefault(); rx += m[0]; ry += m[1]; turn(); } };
+    turn();
+  }
+  function ng3Toggle() {
+    const btn = $('ng3'), key = ngKey, r = svNgRows[key] || {};
+    if (btn.textContent !== 'ดูแบบ 3D') { $('ngIm').innerHTML = ngHtml; $('ngR').textContent = r.reason || ''; btn.textContent = 'ดูแบบ 3D'; return; }
+    const m = models.find((x) => x.name === r.model), d = ['L', 'W', 'T'].map((k) => +r[k] || (m && m[k] && +m[k].n) || 0);
+    if (!d.every(Boolean)) { toast('ไม่มีขนาดของพาร์ทนี้ สร้างกล่อง 3D ไม่ได้'); return; }
+    ngHtml = $('ngIm').innerHTML; btn.textContent = 'ดูรูปเดิม'; b3Draw(d, {}, 0);   // โชว์กล่องก่อน รูปตามมา
+    const note = (t) => { $('ngR').textContent = (r.reason ? r.reason + ' · ' : '') + t; }, here = () => key === ngKey && btn.textContent === 'ดูรูปเดิม';
+    note('กำลังโหลดภาพแต่ละด้าน…');
+    api('piece3d', { id: key, token: sess.token }).then((j) => {
+      if (!here()) return;
+      if (!j || !j.ok) return note((j && j.error) || 'โหลดภาพไม่ได้');
+      b3Draw(d, j.faces, j.shot);
+      note('กรอบแดง = ด้านที่พบ NG' + (j.full ? ' · ชิ้นเก่า: ภาพยังไม่ได้ตัดพื้นหลัง' : ''));
+    }).catch((e) => { if (here()) note('โหลดภาพไม่ได้: ' + (e && e.message || e)); });
+  }
+  $('ng3').onclick = ng3Toggle;
   function openNg(key) {
     const r = svNgRows[key] || {};
+    ngKey = key; $('ng3').textContent = 'ดูแบบ 3D'; $('ng3').classList.add('hide');
     $('ngT').textContent = 'ภาพชิ้นงาน NG · ' + (r.model || '') + (r.n ? ' · ชิ้น #' + r.n : '') + (r.time ? ' · ' + String(r.time).slice(0, 5) + ' น.' : '');
     $('ngR').textContent = r.reason || '';
     $('ngIm').textContent = 'กำลังโหลดภาพ…'; $('ngDl').classList.add('off'); $('ngDlg').classList.add('on');
@@ -4588,6 +4640,7 @@ tr.closed .tmc .t1{color:#667085}
       const src = 'data:image/jpeg;base64,' + b64;
       $('ngIm').innerHTML = '<img alt="ภาพชิ้นงาน NG" src="' + src + '">'; ngMarkSeen(key);
       $('ngDl').href = src; $('ngDl').download = ((r.model || 'NG') + '_ชิ้น' + (r.n || '') + '.jpg').replace(/\s+/g, '_'); $('ngDl').classList.remove('off');
+      $('ng3').classList.toggle('hide', key.indexOf('local:') === 0);
     };
     if (key.indexOf('local:') === 0) {
       const b = NG_LOCAL[key.slice(6)] || store.get('ngLocal', {})[key.slice(6)];
@@ -5836,11 +5889,18 @@ tr.closed .tmc .t1{color:#667085}
     let o = c; if (k < 1) { o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); }
     return o.toDataURL('image/jpeg', q).split(',')[1];
   }
+  function arcFace(n) {   // ภาพย่อสำหรับ 3D: ตัดเหลือเฉพาะชิ้นงานและหมุนให้ตรง · ด้านยาว ≤ 400 px
+    const c = $('c' + n + 'ana'), b = cur['p' + n] && cur['p' + n].box; if (!c || !c.width || !b || !b.l) return '';
+    const k = Math.min(1, 400 / b.l), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(b.l * k)); o.height = Math.max(1, Math.round(b.s * k));
+    const g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.scale(k, k); g.rotate(-b.a * Math.PI / 180); g.drawImage(c, -b.cx, -b.cy);
+    return o.toDataURL('image/jpeg', 0.7).split(',')[1];
+  }
   function arcOnPiece(p, rec) {   // เรียกจาก poOnRecord: ชิ้นที่นับเข้า PO เท่านั้น
     if (!arcNet()) return;
     const need = Math.max(1, rec.stopAt || S()), pass = rec.verdict === 'pass', q = pass ? (+SYS.imgQFg || 0.75) : (+SYS.imgQNg || 0.9), shots = [];
     for (let n = 1; n <= need; n++) { if (!cur['p' + n]) continue; try { const b = arcShot(n, q); if (b) shots.push(b); } catch (e) { } }
-    arcPut({ uid: rec.uid, po: p.po, part: p.part, day: ymd(new Date(rec.t)), res: pass ? 'FG' : 'NG', need, shots, replaces: rec.replaces || '', tries: 0, t: Date.now() }).then(() => arcKick(200));
+    let faces = []; try { faces = [1, 2, 3, 4, 5, 6].map((n) => (n <= need ? arcFace(n) : '')); } catch (e) { }   // ภาพ 3D พลาดได้ ห้ามทำให้ภาพหลักฐานหาย
+    arcPut({ faces, uid: rec.uid, po: p.po, part: p.part, day: ymd(new Date(rec.t)), res: pass ? 'FG' : 'NG', need, shots, replaces: rec.replaces || '', tries: 0, t: Date.now() }).then(() => arcKick(200));
   }
   function arcKick(ms) { clearTimeout(arcT); arcT = setTimeout(arcRun, ms || 0); }
   function arcRun() {
