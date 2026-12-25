@@ -4129,6 +4129,7 @@ tr.closed .tmc .t1{color:#667085}
       if (!r || !r.list || !r.list.length) return false;
       setModels(r.list);
       if (!$('picker').classList.contains('hide')) renderPicker();
+      if (!$('line').classList.contains('hide')) lnRender();
       if (!$('sup').classList.contains('hide')) { svRenderParts(); svPlanRender(); }
       return true;
     }).catch(() => false);
@@ -5576,7 +5577,7 @@ tr.closed .tmc .t1{color:#667085}
     try { if (liveOn()) stopLive(); } catch (e) {}
     hidePicker(); $('sup').classList.add('hide'); $('line').classList.remove('hide');
     $('lnHello').textContent = 'สวัสดีค่ะ คุณ' + (sess ? sess.name : '') + ' · กรอกยอดผลิตตาม PO';
-    lnRender();
+    lnRender(); pullModels();
   }
   function hideLine() { $('line').classList.add('hide'); }
   function lnRender() {
