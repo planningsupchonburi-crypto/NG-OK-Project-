@@ -1841,7 +1841,7 @@ tr.closed .tmc .t1{color:#667085}
       <div class="sys-row"><span>วันเริ่มใช้ระบบใหม่</span><input type="date" id="yCut"></div>
     </div>
     <div class="sys-card">
-      <h3>ภาพชิ้นงานทุกชิ้น (เก็บบน Drive)</h3>
+      <h3>ภาพชิ้นงาน NG (เก็บบน Drive)</h3>
       <p>เก็บใน Google Drive ของอีเมล Planning · เก็บ 366 วันนับจากวันถ่าย แล้วลบอัตโนมัติ (ลงถังขยะ กู้คืนได้ 30 วัน) · ย่อภาพก่อนอัปโหลด การวัดใช้ภาพต้นฉบับเสมอ</p>
       <div class="sys-row"><span>ด้านยาวสุดของภาพ (px)</span><input type="number" id="yImgMax" min="640" max="4000" step="100"></div>
       <div class="sys-row"><span>คุณภาพ JPEG ภาพ FG (%)</span><input type="number" id="yImgQF" min="40" max="95"></div>
@@ -4590,14 +4590,17 @@ tr.closed .tmc .t1{color:#667085}
   // shortcut: สมมติว่ากลิ้งชิ้นงานไปทางเดียวตามคำแนะนำบนจอ · ถ้าลองกับชิ้นจริงแล้วด้านสลับ ให้แก้เลขภาพตรงนี้
   const B3 = [['บน', 1, 0, 1, 'rotateX(90deg)', 2], ['ล่าง', 3, 0, 1, 'rotateX(-90deg)', 2], ['หน้า', 2, 0, 2, '', 1], ['หลัง', 4, 0, 2, 'rotateY(180deg)', 1], ['ปลาย F', 6, 1, 2, 'rotateY(-90deg)', 0], ['ปลาย E', 5, 1, 2, 'rotateY(90deg)', 0]];
   let ngKey = '', ngHtml = '';
-  function b3Draw(d, imgs, bad) {
+  function b3Draw(d, imgs, bad, dimBad, loaded) {
     $('ngIm').innerHTML = '<div class="b3" tabindex="0" aria-label="ชิ้นงาน 3 มิติ ลากหรือกดลูกศรเพื่อหมุน"><div></div></div>';
     const s = $('ngIm').firstChild, box = s.firstChild, k = Math.min(360, s.clientWidth) * 0.75 / Math.max(...d);
     let rx = -25, ry = -35, last = null;
     const turn = () => { box.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)'; };
     B3.forEach(([name, shot, a, b, rot, out]) => {
-      const e = document.createElement('i'), w = d[a] * k, h = d[b] * k; e.textContent = name; if (shot === bad) e.className = 'ng';
+      const e = document.createElement('i'), w = d[a] * k, h = d[b] * k; e.textContent = loaded && !imgs[shot] ? name + ' · ไม่มีภาพ' : name; if (bad.indexOf(shot) >= 0) e.className = 'ng';
       e.style.cssText = 'width:' + w + 'px;height:' + h + 'px;left:' + (-w / 2) + 'px;top:' + (-h / 2) + 'px;transform:' + rot + ' translateZ(' + d[out] * k / 2 + 'px)';
+      // ขอบแดง = มิติที่เกินค่าเผื่อ (ขอบบน/ล่างยาวตามแกนกว้างของด้าน · ขอบซ้าย/ขวายาวตามแกนสูง)
+      const edge = [dimBad[a] ? 'border-top:4px solid #ff3b30;border-bottom:4px solid #ff3b30;' : '', dimBad[b] ? 'border-left:4px solid #ff3b30;border-right:4px solid #ff3b30;' : ''].join('');
+      e.style.cssText += ';' + edge;
       box.appendChild(e);
       if (!imgs[shot]) return;
       const im = new Image(); im.onload = () => {   // หมุนภาพ 90° ถ้าแนวยาวของภาพไม่ตรงกับแนวของด้าน
@@ -4617,16 +4620,24 @@ tr.closed .tmc .t1{color:#667085}
   function ng3Toggle() {
     const btn = $('ng3'), key = ngKey, r = svNgRows[key] || {};
     if (btn.textContent !== 'ดูแบบ 3D') { $('ngIm').innerHTML = ngHtml; $('ngR').textContent = r.reason || ''; btn.textContent = 'ดูแบบ 3D'; return; }
-    const m = models.find((x) => x.name === r.model), d = ['L', 'W', 'T'].map((k) => +r[k] || (m && m[k] && +m[k].n) || 0);
+    // ขนาดกล่องมาจากพาร์ทใน Dataset · ขอบแดงมาจากค่าที่วัดได้เทียบค่าเผื่อ
+    const m = models.find((x) => x.name === r.model), d = ['L', 'W', 'T'].map((k) => (m && m[k] && +m[k].n) || +r[k] || 0);
+    const dimBad = [false, false, false], dimTxt = [];
+    ['L', 'W', 'T'].forEach((k, i) => {
+      const s = m && m[k]; if (!s || r[k] == null || r[k] === '' || inTol(+r[k], s)) return;
+      dimBad[i] = true; const lo = s.n - s.m, hi = s.n + s.p, diff = +r[k] > hi ? +r[k] - hi : +r[k] - lo;
+      dimTxt.push(['ยาว', 'กว้าง', 'หนา'][i] + ' ' + (+r[k]).toFixed(2) + ' (เกณฑ์ ' + cut2(lo) + '–' + cut2(hi) + ') ' + (diff > 0 ? '+' : '') + diff.toFixed(2));
+    });
     if (!d.every(Boolean)) { toast('ไม่มีขนาดของพาร์ทนี้ สร้างกล่อง 3D ไม่ได้'); return; }
-    ngHtml = $('ngIm').innerHTML; btn.textContent = 'ดูรูปเดิม'; b3Draw(d, {}, 0);   // โชว์กล่องก่อน รูปตามมา
+    ngHtml = $('ngIm').innerHTML; btn.textContent = 'ดูรูปเดิม'; b3Draw(d, {}, [], dimBad, false);   // โชว์กล่องก่อน รูปตามมา
     const note = (t) => { $('ngR').textContent = (r.reason ? r.reason + ' · ' : '') + t; }, here = () => key === ngKey && btn.textContent === 'ดูรูปเดิม';
     note('กำลังโหลดภาพแต่ละด้าน…');
     api('piece3d', { id: key, token: sess.token }).then((j) => {
       if (!here()) return;
       if (!j || !j.ok) return note((j && j.error) || 'โหลดภาพไม่ได้');
-      b3Draw(d, j.faces, j.shot);
-      note('กรอบแดง = ด้านที่พบ NG' + (j.full ? ' · ชิ้นเก่า: ภาพยังไม่ได้ตัดพื้นหลัง' : ''));
+      const bad = j.bad && j.bad.length ? j.bad : j.shot ? [j.shot] : [];
+      b3Draw(d, j.faces, dimTxt.length && !(j.bad && j.bad.length) ? [] : bad, dimBad, true);
+      note((dimTxt.length ? dimTxt.join(' · ') + ' · ขอบแดง = มิติที่เกิน' : 'ขนาดอยู่ในเกณฑ์') + (bad.length ? ' · กรอบแดง = ด้านที่พบตำหนิ' : '') + (j.full ? ' · ชิ้นเก่า: ภาพยังไม่ได้ตัดพื้นหลัง' : ''));
     }).catch((e) => { if (here()) note('โหลดภาพไม่ได้: ' + (e && e.message || e)); });
   }
   $('ng3').onclick = ng3Toggle;
@@ -5895,12 +5906,25 @@ tr.closed .tmc .t1{color:#667085}
     const g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.scale(k, k); g.rotate(-b.a * Math.PI / 180); g.drawImage(c, -b.cx, -b.cy);
     return o.toDataURL('image/jpeg', 0.7).split(',')[1];
   }
+  const KEEP_FG_PHOTOS = false;   // false = เก็บภาพเฉพาะชิ้น NG (ประหยัดพื้นที่) · true = เก็บภาพชิ้นดีด้วย
+  function arcBadFaces() {   // ด้าน (เลขภาพ) ที่หลุดกรอบพิกัดหรือมีตำหนิผิว
+    const r = solve(); if (!r) return [];
+    const fe = fillEval(r), out = new Set(((fe && fe.zper) || []).filter((o) => cut2(o.v) > 0).map((o) => o.s));
+    for (let n = 1; n <= 6; n++) {
+      const p = cur['p' + n]; if (!cfg.surfOn || !p || p.surfA == null || p.surfOk) continue;
+      const h = [0, r.h1, r.h2, r.h1, r.h2, r.L1, r.L1][n] ?? M().T.n;
+      if (p.surfA * fac(h) > cfg.surf) out.add(n);
+    }
+    return [...out];
+  }
   function arcOnPiece(p, rec) {   // เรียกจาก poOnRecord: ชิ้นที่นับเข้า PO เท่านั้น
     if (!arcNet()) return;
     const need = Math.max(1, rec.stopAt || S()), pass = rec.verdict === 'pass', q = pass ? (+SYS.imgQFg || 0.75) : (+SYS.imgQNg || 0.9), shots = [];
-    for (let n = 1; n <= need; n++) { if (!cur['p' + n]) continue; try { const b = arcShot(n, q); if (b) shots.push(b); } catch (e) { } }
-    let faces = []; try { faces = [1, 2, 3, 4, 5, 6].map((n) => (n <= need ? arcFace(n) : '')); } catch (e) { }   // ภาพ 3D พลาดได้ ห้ามทำให้ภาพหลักฐานหาย
-    arcPut({ faces, uid: rec.uid, po: p.po, part: p.part, day: ymd(new Date(rec.t)), res: pass ? 'FG' : 'NG', need, shots, replaces: rec.replaces || '', tries: 0, t: Date.now() }).then(() => arcKick(200));
+    const keep = !pass || KEEP_FG_PHOTOS;
+    for (let n = 1; keep && n <= need; n++) { if (!cur['p' + n]) continue; try { const b = arcShot(n, q); if (b) shots.push(b); } catch (e) { } }
+    let faces = [], badFaces = [];
+    if (!pass) try { faces = [1, 2, 3, 4, 5, 6].map((n) => (n <= need ? arcFace(n) : '')); badFaces = arcBadFaces(); } catch (e) { }   // ภาพ 3D พลาดได้ ห้ามทำให้ภาพหลักฐานหาย
+    arcPut({ noImg: !keep, faces, badFaces, uid: rec.uid, po: p.po, part: p.part, day: ymd(new Date(rec.t)), res: pass ? 'FG' : 'NG', need, shots, replaces: rec.replaces || '', tries: 0, t: Date.now() }).then(() => arcKick(200));
   }
   function arcKick(ms) { clearTimeout(arcT); arcT = setTimeout(arcRun, ms || 0); }
   function arcRun() {
@@ -5949,7 +5973,7 @@ tr.closed .tmc .t1{color:#667085}
     const c = arcCnt.map[p.key];
     if (!c) return '<span class="po-img">📷 กำลังนับภาพ…</span>';
     const cls = c.complete >= p.qty && !c.incomplete ? 'ok' : c.incomplete ? 'w' : '';
-    return '<span class="po-img ' + cls + '">📷 ภาพครบ ' + c.complete + ' / ' + p.qty + ' ชิ้น' + (c.incomplete ? ' · ภาพไม่ครบ ' + c.incomplete : '') + '</span>' +
+    return '<span class="po-img ' + cls + '">📷 บันทึกครบ ' + c.complete + ' / ' + p.qty + ' ชิ้น' + (c.incomplete ? ' · ภาพไม่ครบ ' + c.incomplete : '') + '</span>' +
       '<button class="po-ib" data-img="open" data-k="' + esc(p.key) + '">📁 เปิดโฟลเดอร์ภาพ</button><button class="po-ib" data-img="recount" data-k="' + esc(p.key) + '">↻ ตรวจนับใหม่</button>';
   }
   document.addEventListener('click', (e) => {
@@ -5965,7 +5989,7 @@ tr.closed .tmc .t1{color:#667085}
   const arcGB = (b) => (b / 1073741824).toFixed(1);
   function arcRender(u) {
     $('arcSt').innerHTML = u
-      ? '<div class="arc-g"><div><b>' + u.pos + '</b><small>โฟลเดอร์ PO</small></div><div><b>' + u.full + '</b><small>ชิ้นที่ภาพครบ</small></div><div><b>' + u.incomplete + '</b><small>ภาพไม่ครบ</small></div></div>' +
+      ? '<div class="arc-g"><div><b>' + u.pos + '</b><small>โฟลเดอร์ PO</small></div><div><b>' + u.full + '</b><small>ชิ้นที่บันทึกครบ</small></div><div><b>' + u.incomplete + '</b><small>ภาพไม่ครบ</small></div></div>' +
         '<div class="arc-u"><span>พื้นที่ Google Drive ที่ใช้ (ทั้งบัญชี) <b>' + arcGB(u.used) + ' / ' + arcGB(u.limit) + ' GB</b></span><i><u style="width:' + Math.min(100, Math.round(u.used / Math.max(1, u.limit) * 100)) + '%"></u></i></div><p class="arc-n">เก็บภาพ 366 วันนับจากวันถ่าย แล้วลบอัตโนมัติ</p>'
       : '<p class="arc-n">กำลังโหลด…</p>';
   }
